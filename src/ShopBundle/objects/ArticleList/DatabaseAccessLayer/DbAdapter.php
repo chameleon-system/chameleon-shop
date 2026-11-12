@@ -98,6 +98,12 @@ class DbAdapter implements DbAdapterInterface
                 ORDER BY `shop_module_articlelist_orderby`.`position` ASC
         ';
 
-        return $this->databaseConnection->fetchAllAssociative($query, ['configurationId' => $configurationId]);
+        $options = $this->databaseConnection->fetchAllAssociative($query, ['configurationId' => $configurationId]);
+        foreach ($options as &$option) {
+            // Record loading applies the active language and the configured translation fallback.
+            $option['name'] = $this->getSortTypeFromId($option['id'])->fieldNamePublic;
+        }
+
+        return $options;
     }
 }
