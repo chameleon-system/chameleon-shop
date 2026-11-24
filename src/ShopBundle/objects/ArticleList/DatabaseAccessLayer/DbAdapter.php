@@ -91,17 +91,18 @@ class DbAdapter implements DbAdapterInterface
      */
     public function getSortListForConfiguration($configurationId)
     { // shop_module_article_list_shop_module_articlelist_orderby_mlt
-        $query = 'SELECT `shop_module_articlelist_orderby`.`id` AS id, `shop_module_articlelist_orderby`.`name_public` AS name
+        $query = 'SELECT `shop_module_articlelist_orderby`.*
                     FROM `shop_module_articlelist_orderby`
               INNER JOIN `shop_module_article_list_shop_module_articlelist_orderby_mlt` ON `shop_module_articlelist_orderby`.`id` = `shop_module_article_list_shop_module_articlelist_orderby_mlt`.`target_id`
                    WHERE `shop_module_article_list_shop_module_articlelist_orderby_mlt`.`source_id` = :configurationId
                 ORDER BY `shop_module_articlelist_orderby`.`position` ASC
         ';
 
-        $options = $this->databaseConnection->fetchAllAssociative($query, ['configurationId' => $configurationId]);
-        foreach ($options as &$option) {
-            // Record loading applies the active language and the configured translation fallback.
-            $option['name'] = $this->getSortTypeFromId($option['id'])->fieldNamePublic;
+        $rows = $this->databaseConnection->fetchAllAssociative($query, ['configurationId' => $configurationId]);
+        $options = [];
+        foreach ($rows as $row) {
+            $sortType = \TdbShopModuleArticlelistOrderby::GetNewInstance($row);
+            $options[] = ['id' => $sortType->id, 'name' => $sortType->fieldNamePublic];
         }
 
         return $options;

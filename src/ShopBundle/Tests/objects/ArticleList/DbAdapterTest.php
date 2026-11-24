@@ -6,62 +6,69 @@ use ChameleonSystem\ShopBundle\objects\ArticleList\DatabaseAccessLayer\DbAdapter
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * @runTestsInSeparateProcesses
+ * @preserveGlobalState disabled
+ */
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+#[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
 final class DbAdapterTest extends TestCase
 {
-    public function testSortLabelsUseTranslatedRecordValues(): void
+    protected function setUp(): void
     {
-        $this->assertSortLabels(
-            ['4' => 'Ascending Price', '1' => 'Alphabetical'],
-            ['4' => 'Aufsteigender Preis', '1' => 'Alphabetisch']
-        );
+        class_alias(SortTypeRecordStub::class, 'TdbShopModuleArticlelistOrderby');
     }
 
-    public function testBaseLanguageLabelsRemainUnchangedForSingleLanguageShops(): void
+    public function testSortLabelsUseRecordsCreatedFromCompleteRows(): void
     {
-        $labels = ['4' => 'niedrigster Preis zuerst', '1' => 'Artikelname'];
-        $this->assertSortLabels($labels, $labels);
-    }
+        $rows = [
+            ['id' => '4', 'name_public' => 'Ascending Price', 'name_public__de' => 'Aufsteigender Preis'],
+            ['id' => '1', 'name_public' => 'Alphabetical', 'name_public__de' => 'Alphabetisch'],
+        ];
+        SortTypeRecordStub::$records = [
+            '4' => (object) ['id' => '4', 'fieldNamePublic' => 'Aufsteigender Preis'],
+            '1' => (object) ['id' => '1', 'fieldNamePublic' => 'Alphabetisch'],
+        ];
 
-    public function testLabelsResolvedByTheRecordFallbackArePreserved(): void
-    {
-        // The record loader supplies the base label when the selected language has no translation.
-        $labels = ['4' => 'Ascending Price', '1' => 'Alphabetical'];
-        $this->assertSortLabels($labels, $labels);
-    }
-
-    public function testEmptyConfigurationDoesNotLoadSortRecords(): void
-    {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects(self::once())->method('fetchAllAssociative')
-            ->with(self::isString(), ['configurationId' => 'empty'])
-            ->willReturn([]);
-        $adapter = $this->getMockBuilder(DbAdapter::class)->onlyMethods(['getSortTypeFromId'])->getMock();
-        $adapter->expects(self::never())->method('getSortTypeFromId');
-        $adapter->setDatabaseConnection($connection);
-
-        self::assertSame([], $adapter->getSortListForConfiguration('empty'));
-    }
-
-    private function assertSortLabels(array $baseLabels, array $resolvedLabels): void
-    {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects(self::once())->method('fetchAllAssociative')
-            ->with(self::isString(), ['configurationId' => 'catalog'])
-            ->willReturn([
-                ['id' => '4', 'name' => $baseLabels['4']],
-                ['id' => '1', 'name' => $baseLabels['1']],
-            ]);
-        $adapter = $this->getMockBuilder(DbAdapter::class)->onlyMethods(['getSortTypeFromId'])->getMock();
-        $adapter->expects(self::exactly(2))->method('getSortTypeFromId')
-            ->willReturnCallback(static function ($id) use ($resolvedLabels) {
-                return (object) ['fieldNamePublic' => $resolvedLabels[$id]];
-            });
-        $adapter->setDatabaseConnection($connection);
-
-        // Keep the configured order and IDs; only use the labels resolved by the native record loader.
         self::assertSame([
-            ['id' => '4', 'name' => $resolvedLabels['4']],
-            ['id' => '1', 'name' => $resolvedLabels['1']],
-        ], $adapter->getSortListForConfiguration('catalog'));
+            ['id' => '4', 'name' => 'Aufsteigender Preis'],
+            ['id' => '1', 'name' => 'Alphabetisch'],
+        ], $this->createAdapter($rows)->getSortListForConfiguration('catalog'));
+        self::assertSame($rows, SortTypeRecordStub::$loadedRows);
+    }
+
+    public function testEmptyConfigurationDoesNotCreateRecords(): void
+    {
+        self::assertSame([], $this->createAdapter([])->getSortListForConfiguration('catalog'));
+        self::assertSame([], SortTypeRecordStub::$loadedRows);
+    }
+
+    private function createAdapter(array $rows): DbAdapter
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::once())->method('fetchAllAssociative')
+            ->with(self::callback(static function (string $query): bool {
+                return str_contains($query, 'SELECT `shop_module_articlelist_orderby`.*')
+                    && str_contains($query, '`source_id` = :configurationId')
+                    && str_contains($query, 'ORDER BY `shop_module_articlelist_orderby`.`position` ASC');
+            }), ['configurationId' => 'catalog'])
+            ->willReturn($rows);
+        $adapter = new DbAdapter();
+        $adapter->setDatabaseConnection($connection);
+
+        return $adapter;
+    }
+}
+
+final class SortTypeRecordStub
+{
+    public static array $records = [];
+    public static array $loadedRows = [];
+
+    public static function GetNewInstance(array $row): object
+    {
+        self::$loadedRows[] = $row;
+
+        return self::$records[$row['id']];
     }
 }
