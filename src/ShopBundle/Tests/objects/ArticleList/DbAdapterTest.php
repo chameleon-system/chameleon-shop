@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * @runTestsInSeparateProcesses
+ *
  * @preserveGlobalState disabled
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
