@@ -20,7 +20,7 @@ class StateRequestExtractorCollection implements StateRequestExtractorCollection
     /**
      * @var StateRequestExtractorInterface[]
      */
-    private $extractorList = [];
+    private array $extractorList = [];
 
     /**
      * @param string $listSpotName
@@ -29,7 +29,7 @@ class StateRequestExtractorCollection implements StateRequestExtractorCollection
      */
     public function extract(array $configuration, array $requestData, $listSpotName)
     {
-        $data = isset($requestData[$listSpotName]) ? $requestData[$listSpotName] : [];
+        $data = $requestData[$listSpotName] ?? [];
         if (false === is_array($data)) {
             throw new BadRequestHttpException(
                 sprintf('The request data for list spot "%s" must be an array.', $listSpotName)
@@ -39,8 +39,6 @@ class StateRequestExtractorCollection implements StateRequestExtractorCollection
         foreach ($this->extractorList as $extractor) {
             $data = array_merge_recursive($data, $extractor->extract($configuration, $requestData, $listSpotName));
         }
-
-        reset($this->extractorList);
 
         return $data;
     }
