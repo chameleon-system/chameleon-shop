@@ -144,6 +144,8 @@ The state request extractor takes the request data sent to the module (any post/
 
 Example: `spotName[foo]=bar` would sent `foo=bar` to the extractor
 
+Spot-scoped request data must be an array. Scalar values such as `?spotName=value` are rejected with HTTP 400.
+
 You should register a new request extractor whenever any of the request data sent to the module should affect the modules state.
 
 State request extractors must implement the `StateRequestExtractorInterface` and must be tagged with `chameleon_system_shop.article_list_module.state_extractor`.
@@ -171,6 +173,10 @@ parameters:
 ### Example
 
 You can check the `pkgshoplistfilter` bundle as an example where the lists state is extended and the result are modified based on this.
+
+### Changelog
+
+- [#72385](https://redmine.esono.de/issues/72385): Reject scalar spot-scoped request values with HTTP 400 instead of allowing a `TypeError` during state merging.
 
 ### Summary
 
