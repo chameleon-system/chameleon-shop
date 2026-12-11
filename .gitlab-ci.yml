@@ -5,3 +5,4 @@ include:
       - 'index.yaml'
       - 'google-chat-notifications.yaml'
       - 'composer-publish.yml'
+      - 'release-sync.yaml'
