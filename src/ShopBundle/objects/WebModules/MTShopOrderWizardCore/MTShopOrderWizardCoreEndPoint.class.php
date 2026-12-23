@@ -81,6 +81,11 @@ class MTShopOrderWizardCoreEndPoint extends TShopUserCustomModelBase
             $oActivePaymentMethod = $oBasket->GetActivePaymentMethod();
             if ($oActivePaymentMethod) {
                 $oPaymentHandler = $oActivePaymentMethod->GetFieldShopPaymentHandler();
+                if (null !== $oOrder && $oOrder->fieldShopPaymentMethodId !== $oActivePaymentMethod->id) {
+                    // The customer changed the payment method after the external payment was started.
+                    // Only the handler the order was created with may confirm its payment.
+                    $oPaymentHandler = $oOrder->GetPaymentHandler();
+                }
                 if ($oPaymentHandler) {
                     try {
                         if ($oPaymentHandler->postExecutePaymentInterruptedHook($oOrder, TCMSMessageManager::GLOBAL_CONSUMER_NAME) && $oBasket->OnPaymentSuccessHook($oOrder, $oPaymentHandler, TCMSMessageManager::GLOBAL_CONSUMER_NAME)) {

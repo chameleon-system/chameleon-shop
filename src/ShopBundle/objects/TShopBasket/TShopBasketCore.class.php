@@ -481,6 +481,10 @@ class TShopBasketCore implements IDataExtranetUserObserver, IPkgCmsSessionPostWa
             $oList = $this->GetAvailablePaymentMethods();
             if (!is_null($oList) && $oList->IsInList($oShopPayment->id)) {
                 $bMethodOk = true;
+                if (null !== $this->oActivePaymentMethod && $this->oActivePaymentMethod->id !== $oShopPayment->id) {
+                    // A pending return from an external payment belongs to the old payment method and must not be continued with the new one.
+                    TdbShopPaymentHandler::SetExecutePaymentInterrupt(false);
+                }
                 $this->oActivePaymentMethod = $oShopPayment;
             } else {
                 $this->oActivePaymentMethod = null;
